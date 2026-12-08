@@ -1,0 +1,40 @@
+name: rebuild-pdf
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: "!contains(github.event.head_commit.message, '[skip pdf]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --quiet reportlab beautifulsoup4 lxml
+
+      - name: Build PDF from index.html
+        run: python tools/make_pdf.py
+
+      - name: Commit PDF if changed
+        run: |
+          git config user.name "pdf-bot"
+          git config user.email "pdf-bot@users.noreply.github.com"
+          git add sb1-knowledge-base.pdf
+          if git diff --cached --quiet; then
+            echo "PDF не изменился"
+            exit 0
+          fi
+          git commit -m "PDF: автосборка из index.html [skip pdf]"
+          git push
